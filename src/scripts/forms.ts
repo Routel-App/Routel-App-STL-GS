@@ -9,7 +9,38 @@ const MAX_UPLOAD = 4 * 1024 * 1024; // the server accepts at most ~4 MB per requ
 const BIDI = /[⁦-⁩‎‏]/g;
 
 /** Adds the hidden spam-trap field to every form. Real visitors never see or fill it. */
+// The native file button speaks the browser's language, not the page's. Replace it with a
+// button in the page language and a file-name line; the real input stays in place (invisible) so
+// validation, keyboard use and FormData work as before.
+function localizeFilePickers() {
+  const ar = document.documentElement.lang.startsWith('ar');
+  if (!document.getElementById('fp-style')) {
+    const st = document.createElement('style');
+    st.id = 'fp-style';
+    st.textContent = '.fp{position:relative;display:flex;align-items:center;gap:.7rem;border:1px dashed var(--line,#cbd5e1);border-radius:10px;padding:.55rem .7rem;background:#fff}.fp:focus-within{outline:2px solid var(--coral,#FF7058);outline-offset:2px}.fp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.fp b{font-weight:600;font-size:.9rem;background:#eef2f9;color:#245091;border-radius:8px;padding:.35rem .8rem;white-space:nowrap}.fp span{font-size:.88rem;color:var(--muted,#64748b);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
+    document.head.append(st);
+  }
+  document.querySelectorAll<HTMLInputElement>('input[type=file]').forEach((inp) => {
+    if (inp.parentElement?.classList.contains('fp')) return;
+    const multi = inp.multiple;
+    const none = ar ? 'لم يتم اختيار ملف' : 'No file chosen';
+    const box = document.createElement('div');
+    box.className = 'fp';
+    const btn = document.createElement('b');
+    btn.textContent = ar ? (multi ? 'اختيار ملفات' : 'اختيار ملف') : (multi ? 'Choose files' : 'Choose file');
+    const name = document.createElement('span');
+    name.textContent = none;
+    inp.before(box);
+    box.append(btn, name, inp);
+    inp.addEventListener('change', () => {
+      const f = [...(inp.files || [])];
+      name.textContent = !f.length ? none : f.length === 1 ? f[0].name : ar ? `${f.length} ملفات` : `${f.length} files`;
+    });
+  });
+}
+
 export function armForms() {
+  localizeFilePickers();
   document.querySelectorAll<HTMLFormElement>('form[data-form]').forEach((form) => {
     if (form.querySelector('[name="hp_website"]')) return;
     const wrap = document.createElement('div');
