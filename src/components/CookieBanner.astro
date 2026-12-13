@@ -31,7 +31,7 @@ const { lang } = Astro.props;
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } };
   const write = (v: { analytics: boolean; marketing: boolean }) => {
     try { localStorage.setItem(KEY, JSON.stringify({ ...v, at: Date.now() })); } catch {}
-    box.hidden = true;
+    box.hidden = true; pad();
     if (v.analytics) loadAnalytics();
   };
   function loadAnalytics() {
@@ -44,8 +44,11 @@ const { lang } = Astro.props;
     (window as any).gtag = function () { (window as any).dataLayer.push(arguments); };
     (window as any).gtag('js', new Date()); (window as any).gtag('config', id);
   }
+  // keep page content (e.g. the form's "Next" button) clear of the banner while it is open
+  const pad = () => document.body.style.setProperty('--cookie-h', box.hidden ? '0px' : `${box.offsetHeight + 24}px`);
+  new ResizeObserver(pad).observe(box);
   const current = read();
-  if (!current) box.hidden = false; else if (current.analytics) loadAnalytics();
+  if (!current) { box.hidden = false; pad(); } else if (current.analytics) loadAnalytics();
 
   box.addEventListener('click', (e) => {
     const k = (e.target as HTMLElement).closest<HTMLElement>('[data-ck]')?.dataset.ck;
@@ -58,17 +61,24 @@ const { lang } = Astro.props;
     b.addEventListener('click', () => {
       const c = read();
       a.checked = !!c?.analytics; m.checked = !!c?.marketing;
-      box.hidden = false; prefs.hidden = false; saveBtn.hidden = false;
+      box.hidden = false; prefs.hidden = false; saveBtn.hidden = false; pad();
     }),
   );
 </script>
 
 <style>
+  :global(body) { padding-bottom: var(--cookie-h, 0px); }
   .cookie { position: fixed; inset-inline-start: 16px; bottom: 16px; z-index: 70; width: min(420px, calc(100% - 32px)); }
   .cookie-inner { background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 1.1rem 1.2rem; }
   .cookie p { margin: 0 0 .8rem; font-size: .85rem; line-height: 1.65; color: var(--muted); }
   .cookie-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
   .cookie-prefs { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: .9rem; font-size: .92rem; }
   .cookie-prefs label { display: inline-flex; gap: .4rem; align-items: center; }
+  @media (max-width: 560px) {
+    .cookie { inset-inline-start: 8px; bottom: 8px; width: calc(100% - 16px); }
+    .cookie-inner { padding: .7rem .85rem; }
+    .cookie p { font-size: .78rem; line-height: 1.5; margin-bottom: .55rem; }
+    .cookie-actions { flex-wrap: nowrap; gap: .4rem; }
+  }
   .linkbtn { background: none; color: var(--petrol); text-decoration: underline; text-transform: none; letter-spacing: 0; }
 </style>

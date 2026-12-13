@@ -131,7 +131,7 @@ const steps = [L('نوع الخدمة', 'Service type'), L('تفاصيل الش�
           </div>
           <div class="form-row">
             <div class="field" data-for="import,export,project,clearance,air"><label for="q-inco">{L('شروط التسليم (Incoterms)', 'Incoterms')}</label><select id="q-inco" name="incoterms">{incoterms.map((i) => <option>{i}</option>)}</select></div>
-            <div class="field"><label for="q-ready" data-labels={J({ marine: L('تاريخ وصول السفينة', 'Vessel arrival date'), warehouse: L('تاريخ بدء التخزين', 'Storage start date') })}>{L('تاريخ الجاهزية', 'Cargo ready date')}</label><input id="q-ready" name="ready_date" type="date" required /></div>
+            <div class="field"><label for="q-ready"><span data-labels={J({ marine: L('تاريخ وصول السفينة', 'Vessel arrival date'), warehouse: L('تاريخ بدء التخزين', 'Storage start date') })}>{L('تاريخ الجاهزية', 'Cargo ready date')}</span> <small>({u('optional', lang)})</small></label><input id="q-ready" name="ready_date" type="date" /></div>
           </div>
         </fieldset>
 
