@@ -63,7 +63,7 @@ const subjects = ar
           )}
           <div class="card on-dark reach">
             <h3>{ar ? 'تحتاج عرض سعر؟' : 'Need a quote?'}</h3>
-            <p>{ar ? 'أرسل تفاصيل شحنتك عبر نموذج عرض السعر، ونرد عليك بعرض مفصّل خلال 24 ساعة.' : 'Send your shipment details through the quote form and get an itemised offer within 24 hours.'}</p>
+            <p>{(ar ? 'أرسل تفاصيل شحنتك عبر نموذج عرض السعر، ونرد عليك بعرض مفصّل خلال {hours} ساعة عمل.' : 'Send your shipment details through the quote form and get an itemised offer within {hours} business hours.').replace('{hours}', site.quoteResponseHours)}</p>
             <a class="btn btn-primary" href={href(lang, '/e-services/quote')}>{ar ? 'اطلب عرض سعر' : 'Request a quote'}</a>
           </div>
         </div>

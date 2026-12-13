@@ -28,7 +28,12 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const sections = servicesIn(page.slug);
 const single = sections.length === 1;
 const main = sections[0];
-const quoteFor = (mode?: string) => `/e-services/quote${mode ? `?mode=${mode}` : ''}`;
+// the quote form opens on the matching service (air → air options, marine → vessel services, ...)
+const quoteService: Record<string, string> = { 'air-freight': 'air', 'marine-services': 'marine', 'ship-agency': 'marine', 'customs-clearance': 'clearance', 'land-logistics': 'inland' };
+const quoteFor = (mode?: string) => {
+  const q = [quoteService[page.slug] ? `service=${quoteService[page.slug]}` : '', mode ? `mode=${mode}` : ''].filter(Boolean).join('&');
+  return `/e-services/quote${q ? `?${q}` : ''}`;
+};
 const pageQuote = quoteFor(main.quoteMode);
 const title = t(page.title, lang);
 

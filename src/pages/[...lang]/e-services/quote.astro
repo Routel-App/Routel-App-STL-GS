@@ -31,7 +31,24 @@ const modes = [
   { v: 'RORO', label: 'RoRo' },
 ];
 const containers = ["20' Dry", "40' Dry", "40' HC", "20' Reefer", "40' Reefer", 'Open Top', 'Flat Rack', 'ISO Tank'];
-const incoterms = ['EXW', 'FCA', 'FOB', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP', L('غير متأكد', 'Not sure')];
+const incoterms = [L('غير متأكد', 'Not sure'), 'EXW', 'FCA', 'FOB', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP'];
+const airCargo = [
+  L('بضائع عامة', 'General cargo'),
+  L('قطع غيار عاجلة أو حرجة', 'Urgent or critical spare parts'),
+  L('معدات ثقيلة أو كبيرة الحجم', 'Heavy or oversized equipment'),
+  L('بضائع بتحكم حراري', 'Temperature-controlled cargo'),
+  L('طيران مستأجر (Charter)', 'Air charter'),
+];
+const airports: [string, string, string][] = [
+  ['جدة', 'Jeddah', 'JED'], ['الرياض', 'Riyadh', 'RUH'], ['الدمام', 'Dammam', 'DMM'], ['المدينة المنورة', 'Madinah', 'MED'],
+  ['شنغهاي', 'Shanghai', 'PVG'], ['قوانغتشو', 'Guangzhou', 'CAN'], ['شنتشن', 'Shenzhen', 'SZX'], ['هونغ كونغ', 'Hong Kong', 'HKG'],
+  ['سنغافورة', 'Singapore', 'SIN'], ['كوالالمبور', 'Kuala Lumpur', 'KUL'], ['جاكرتا', 'Jakarta', 'CGK'], ['مومباي', 'Mumbai', 'BOM'],
+  ['دلهي', 'Delhi', 'DEL'], ['دبي', 'Dubai', 'DXB'], ['إسطنبول', 'Istanbul', 'IST'], ['القاهرة', 'Cairo', 'CAI'],
+  ['فرانكفورت', 'Frankfurt', 'FRA'], ['لندن', 'London', 'LHR'], ['أمستردام', 'Amsterdam', 'AMS'], ['باريس', 'Paris', 'CDG'], ['نيويورك', 'New York', 'JFK'],
+];
+const J = (o: Record<string, string>) => JSON.stringify(o);
+// service groups: which services show which part of step 2
+const GOODS = 'import,export,project,clearance,inland,air';
 const steps = [L('نوع الخدمة', 'Service type'), L('تفاصيل الشحنة', 'Shipment details'), L('بيانات التواصل', 'Contact details')];
 ---
 <Base lang={lang} title={u('quote', lang)} description={L('اطلب عرض سعر مفصّل لشحنتك أو لخدمات سفينتك خلال {hours} ساعة.', 'Request a detailed quote for your shipment or vessel services within {hours} hours.')}>
@@ -55,35 +72,56 @@ const steps = [L('نوع الخدمة', 'Service type'), L('تفاصيل الش�
           </div>
         </fieldset>
 
-        <!-- Step 2 -->
+        <!-- Step 2: what is shown depends on the service chosen in step 1 -->
         <fieldset class="step" data-step="1" hidden>
           <legend>{steps[1]}</legend>
           <div class="form-row">
-            <div class="field"><label for="q-origin">{L('ميناء أو مدينة المنشأ', 'Origin port / city')}</label>
-              <input id="q-origin" name="origin" list="origins" required />
+            <div class="field" data-for={GOODS}>
+              <label for="q-origin" data-labels={J({ air: L('مطار المنشأ', 'Origin airport') })}>{L('ميناء أو مدينة المنشأ', 'Origin port / city')}</label>
+              <input id="q-origin" name="origin" list="origins" required data-lists={J({ air: 'airports' })} />
               <datalist id="origins">{visibleCountries().flatMap((c) => c.ports.map((p) => <option value={`${t(p, lang)} — ${t(c.name, lang)}`} data-country={c.slug} />))}</datalist>
             </div>
-            <div class="field"><label for="q-dest">{L('الوجهة', 'Destination')}</label>
-              <input id="q-dest" name="destination" list="dests" required />
+            <div class="field">
+              <label for="q-dest" data-labels={J({ air: L('مطار الوصول', 'Destination airport'), marine: L('الميناء', 'Port'), warehouse: L('مدينة التخزين', 'Storage city') })}>{L('الوجهة', 'Destination')}</label>
+              <input id="q-dest" name="destination" list="dests" required data-lists={J({ air: 'airports', warehouse: '' })} />
               <datalist id="dests">{visiblePorts().map((p) => <option value={t(p.name, lang)} data-slug={p.slug} />)}</datalist>
+              <datalist id="airports">{airports.map(([a, e, c]) => <option value={`${L(a, e)} (${c})`} />)}</datalist>
             </div>
           </div>
-          <div class="field">
-            <span class="label">{L('نوع الشحن', 'Shipping mode')}</span>
-            <div class="choice-grid">
-              {modes.map((m, i) => <label class="choice"><input type="radio" name="mode" value={m.v} checked={i === 0} /><span>{m.label}</span></label>)}
+
+          <!-- sea freight: shipping mode + containers -->
+          <div class="grp" data-for="import,export,project,clearance,inland">
+            <div class="field">
+              <span class="label">{L('نوع الشحن', 'Shipping mode')}</span>
+              <div class="choice-grid">
+                {modes.map((m, i) => <label class="choice"><input type="radio" name="mode" value={m.v} checked={i === 0} /><span>{m.label}</span></label>)}
+              </div>
+            </div>
+            <div class="form-row" data-show="FCL,REEFER">
+              <div class="field"><label for="q-ctype">{L('نوع الحاوية', 'Container type')}</label><select id="q-ctype" name="container_type">{containers.map((c) => <option value={c}>{`\u2066${c}\u2069`}</option>)}</select></div>
+              <div class="field"><label for="q-ccount">{L('عدد الحاويات', 'Number of containers')}</label><input id="q-ccount" name="container_count" type="number" min="1" value="1" /></div>
             </div>
           </div>
-          <div class="form-row" data-show="FCL,REEFER">
-            <div class="field"><label for="q-ctype">{L('نوع الحاوية', 'Container type')}</label><select id="q-ctype" name="container_type">{containers.map((c) => <option>{c}</option>)}</select></div>
-            <div class="field"><label for="q-ccount">{L('عدد الحاويات', 'Number of containers')}</label><input id="q-ccount" name="container_count" type="number" min="1" value="1" /></div>
+
+          <!-- air freight -->
+          <div class="grp" data-for="air">
+            <div class="form-row">
+              <div class="field"><label for="q-airtype">{L('نوع الشحنة الجوية', 'Air cargo type')}</label><select id="q-airtype" name="air_cargo_type">{airCargo.map((c) => <option>{c}</option>)}</select></div>
+              <div class="field"><label for="q-pieces">{L('عدد القطع', 'Number of pieces')}</label><input id="q-pieces" name="pieces" type="number" min="1" value="1" /></div>
+            </div>
+            <div class="field"><label for="q-dims">{L('أبعاد أكبر قطعة (سم)', 'Largest piece dimensions (cm)')} <small>({u('optional', lang)})</small></label><input id="q-dims" name="dimensions" dir="ltr" placeholder={L('الطول × العرض × الارتفاع', 'L × W × H')} /></div>
+            <p class="form-note">{L('نخدم الشحنات العاجلة والثقيلة والمشاريع، ولا نتعامل مع الطرود الصغيرة.', 'We handle urgent, heavy and project cargo, not small parcels.')}</p>
           </div>
-          <div class="form-row">
+
+          <!-- vessel services -->
+          <div class="field" data-for="marine"><label for="q-vessel">{L('اسم السفينة', 'Vessel name')} <small>({u('optional', lang)})</small></label><input id="q-vessel" name="vessel_name" /></div>
+
+          <div class="form-row" data-for="import,export,project,clearance,inland,air,warehouse">
             <div class="field"><label for="q-cbm">{L('الحجم (م³)', 'Volume (CBM)')} <small>({u('optional', lang)})</small></label><input id="q-cbm" name="volume_cbm" type="number" min="0" step="0.01" dir="ltr" /></div>
             <div class="field"><label for="q-weight">{L('الوزن الإجمالي (كجم)', 'Total weight (kg)')}</label><input id="q-weight" name="weight_kg" type="number" min="0" step="0.1" dir="ltr" /></div>
           </div>
-          <div class="field"><label for="q-cargo">{L('نوع البضاعة', 'Cargo description')}</label><input id="q-cargo" name="cargo" required placeholder={L('مثال: أجهزة كهربائية منزلية', 'e.g. household electrical appliances')} /></div>
-          <div class="form-row">
+          <div class="field"><label for="q-cargo" data-labels={J({ marine: L('الخدمة المطلوبة', 'Service required') })}>{L('نوع البضاعة', 'Cargo description')}</label><input id="q-cargo" name="cargo" required placeholder={L('مثال: أجهزة كهربائية منزلية', 'e.g. household electrical appliances')} data-ph={J({ marine: L('مثال: تموين السفينة، التزود بالوقود، التنظيف', 'e.g. ship chandling, bunkering, cleaning') })} /></div>
+          <div class="form-row" data-for={GOODS}>
             <div class="field"><span class="label">{L('هل هي مواد خطرة؟', 'Dangerous goods?')}</span>
               <div class="inline-checks"><label><input type="radio" name="dangerous" value="no" checked /> {L('لا', 'No')}</label><label><input type="radio" name="dangerous" value="yes" /> {L('نعم', 'Yes')}</label></div>
             </div>
@@ -92,8 +130,8 @@ const steps = [L('نوع الخدمة', 'Service type'), L('تفاصيل الش�
             </div>
           </div>
           <div class="form-row">
-            <div class="field"><label for="q-inco">{L('شروط التسليم (Incoterms)', 'Incoterms')}</label><select id="q-inco" name="incoterms">{incoterms.map((i) => <option>{i}</option>)}</select></div>
-            <div class="field"><label for="q-ready">{L('تاريخ الجاهزية', 'Cargo ready date')}</label><input id="q-ready" name="ready_date" type="date" required /></div>
+            <div class="field" data-for="import,export,project,clearance,air"><label for="q-inco">{L('شروط التسليم (Incoterms)', 'Incoterms')}</label><select id="q-inco" name="incoterms">{incoterms.map((i) => <option>{i}</option>)}</select></div>
+            <div class="field"><label for="q-ready" data-labels={J({ marine: L('تاريخ وصول السفينة', 'Vessel arrival date'), warehouse: L('تاريخ بدء التخزين', 'Storage start date') })}>{L('تاريخ الجاهزية', 'Cargo ready date')}</label><input id="q-ready" name="ready_date" type="date" required /></div>
           </div>
         </fieldset>
 
@@ -106,7 +144,7 @@ const steps = [L('نوع الخدمة', 'Service type'), L('تفاصيل الش�
           </div>
           <div class="form-row">
             <div class="field"><label for="q-cr">{L('السجل التجاري', 'Commercial Registration')} <small>({u('optional', lang)})</small></label><input id="q-cr" name="cr" dir="ltr" /></div>
-            <div class="field"><label for="q-mobile">{L('الجوال', 'Mobile')}</label><input id="q-mobile" name="mobile" type="tel" required dir="ltr" autocomplete="tel" placeholder="05XXXXXXXX" /></div>
+            <div class="field"><label for="q-mobile">{L('الجوال', 'Mobile')}</label><input id="q-mobile" name="mobile" type="tel" required dir="ltr" autocomplete="tel" placeholder="+966 5X XXX XXXX" /></div>
           </div>
           <div class="form-row">
             <div class="field"><label for="q-email">{L('البريد', 'Email')}</label><input id="q-email" name="email" type="email" required dir="ltr" autocomplete="email" /></div>
@@ -114,7 +152,7 @@ const steps = [L('نوع الخدمة', 'Service type'), L('تفاصيل الش�
               <select id="q-pref" name="preferred_contact"><option>{L('اتصال', 'Phone call')}</option><option>{L('البريد', 'Email')}</option></select>
             </div>
           </div>
-          <div class="field"><label for="q-files">{L('إرفاق ملفات (فاتورة مبدئية، قائمة تعبئة)', 'Attachments (proforma invoice, packing list)')} <small>({u('optional', lang)})</small></label><input id="q-files" name="attachments" type="file" multiple accept=".pdf,.xls,.xlsx,.doc,.docx,.jpg,.png" /></div>
+          <div class="field"><label for="q-files">{L('إرفاق ملفات (فاتورة مبدئية، قائمة تعبئة)', 'Attachments (proforma invoice, packing list)')} <small>({u('optional', lang)} · {L('حتى 4 ميجابايت', 'up to 4 MB')})</small></label><input id="q-files" name="attachments" type="file" multiple accept=".pdf,.xls,.xlsx,.doc,.docx,.jpg,.png" /></div>
           <div class="field"><label for="q-notes">{L('ملاحظات', 'Notes')} <small>({u('optional', lang)})</small></label><textarea id="q-notes" name="notes"></textarea></div>
           <label class="consent"><input type="checkbox" name="consent" required /> <span>{L('أوافق على معالجة بياناتي وفق ', 'I consent to the processing of my data under the ')}<a href={href(lang, '/legal/privacy')}>{u('privacy', lang)}</a>.</span></label>
         </fieldset>
@@ -138,7 +176,7 @@ const steps = [L('نوع الخدمة', 'Service type'), L('تفاصيل الش�
 </Base>
 
 <script>
-  import { submitForm } from '../../../scripts/forms';
+  import { submitForm, submitErrorText } from '../../../scripts/forms';
   const form = document.getElementById('quote') as HTMLFormElement;
   const steps = Array.from(form.querySelectorAll<HTMLFieldSetElement>('.step'));
   const prog = Array.from(document.querySelectorAll('#progress li'));
@@ -167,20 +205,44 @@ const steps = [L('نوع الخدمة', 'Service type'), L('تفاصيل الش�
   next.addEventListener('click', () => valid(cur) && go(cur + 1));
   prev.addEventListener('click', () => go(cur - 1));
 
-  // Show container fields only for FCL / Reefer
-  const syncMode = () => {
+  // What step 2 shows depends on the service: air freight gets air options only, sea freight gets
+  // modes and containers, vessel services and warehousing get their own short forms.
+  // Hidden parts are also disabled, so they are never submitted or emailed.
+  const service = () => (form.querySelector('input[name=service]:checked') as HTMLInputElement)?.value || 'import';
+  const sync = () => {
+    const svc = service();
+    form.querySelectorAll<HTMLElement>('[data-for]').forEach((el) => (el.hidden = !el.dataset.for!.split(',').includes(svc)));
+    form.querySelectorAll<HTMLElement>('[data-labels]').forEach((el) => {
+      el.dataset.def ??= el.textContent || '';
+      el.textContent = JSON.parse(el.dataset.labels!)[svc] ?? el.dataset.def;
+    });
+    form.querySelectorAll<HTMLInputElement>('[data-ph]').forEach((el) => {
+      el.dataset.def ??= el.placeholder;
+      el.placeholder = JSON.parse(el.dataset.ph!)[svc] ?? el.dataset.def;
+    });
+    form.querySelectorAll<HTMLInputElement>('[data-lists]').forEach((el) => {
+      el.dataset.def ??= el.getAttribute('list') || '';
+      const l = JSON.parse(el.dataset.lists!)[svc] ?? el.dataset.def;
+      if (l) el.setAttribute('list', l); else el.removeAttribute('list');
+    });
+    // container fields only for FCL / Reefer
     const mode = (form.querySelector('input[name=mode]:checked') as HTMLInputElement)?.value;
     form.querySelectorAll<HTMLElement>('[data-show]').forEach((el) => (el.hidden = !el.dataset.show!.split(',').includes(mode)));
     const ctype = form.elements.namedItem('container_type') as HTMLSelectElement;
     const isReefer = ctype.value.includes('Reefer');
     if (mode === 'REEFER' && !isReefer) ctype.value = "20' Reefer";
     if (mode === 'FCL' && isReefer) ctype.value = "20' Dry";
+    form.querySelectorAll<HTMLInputElement>('input,select,textarea').forEach((f) => {
+      if (f.name === 'service') return;
+      f.disabled = !!f.closest('[data-for][hidden],[data-show][hidden]');
+    });
   };
-  form.addEventListener('change', syncMode);
+  form.addEventListener('change', sync);
 
-  // Presets from the URL (?mode=, ?origin=, ?pod=, ?cbm=, ?weight=)
+  // Presets from the URL (?service=, ?mode=, ?origin=, ?pod=, ?cbm=, ?weight=)
   const q = new URLSearchParams(location.search);
   const setRadio = (name: string, v: string) => { const r = form.querySelector<HTMLInputElement>(`input[name=${name}][value="${v}"]`); if (r) r.checked = true; };
+  setRadio('service', q.get('service') || '');
   const mode = (q.get('mode') || '').toUpperCase();
   if (['FCL', 'LCL', 'BREAKBULK', 'REEFER', 'RORO'].includes(mode)) setRadio('mode', mode);
   if (mode === 'BREAKBULK') setRadio('service', 'project');
@@ -201,12 +263,21 @@ const steps = [L('نوع الخدمة', 'Service type'), L('تفاصيل الش�
   }
   if (q.get('cbm')) (form.elements.namedItem('volume_cbm') as HTMLInputElement).value = q.get('cbm')!;
   if (q.get('weight')) (form.elements.namedItem('weight_kg') as HTMLInputElement).value = q.get('weight')!;
-  syncMode();
+  sync();
+
+  // Reference like STL-261213-K7F2 (date + 4 random characters)
+  const newRef = () => {
+    const d = new Date();
+    const date = String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const rnd = Array.from(crypto.getRandomValues(new Uint8Array(4)), (n) => chars[n % chars.length]).join('');
+    return `${prefix}${date}-${rnd}`;
+  };
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!valid(cur)) return;
-    const ref = prefix + String(Date.now()).slice(-6);
+    const ref = newRef();
     send.disabled = true;
     const label = send.textContent;
     send.textContent = document.body.dataset.sending || '...';
@@ -215,13 +286,13 @@ const steps = [L('نوع الخدمة', 'Service type'), L('تفاصيل الش�
       if (!ok) throw new Error();
       const box = document.getElementById('q-success')!;
       const txt = document.getElementById('q-success-text')!;
-      txt.textContent = (txt.dataset.tpl || '').replace('{ref}', ref);
+      txt.textContent = (txt.dataset.tpl || '').replace('{ref}', ok.reference || ref);
       form.hidden = true;
       document.getElementById('progress')!.hidden = true;
       box.hidden = false;
       box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } catch {
-      err.textContent = document.body.dataset.formError || 'Error';
+    } catch (e) {
+      err.textContent = submitErrorText(e);
       err.hidden = false;
     } finally {
       send.disabled = false;
@@ -241,6 +312,8 @@ const steps = [L('نوع الخدمة', 'Service type'), L('تفاصيل الش�
   @media (max-width: 560px) { .progress li { font-size: 0; justify-content: center; } .progress span { font-size: .9rem; } }
   .qform { padding: clamp(1.4rem, 4vw, 2.4rem); }
   fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 1.2rem; }
+  .grp { display: grid; gap: 1.2rem; }
+  @media (max-width: 560px) { .choice-grid { grid-template-columns: repeat(2, 1fr); } .choice :global(span) { padding: .8rem .7rem; font-size: .92rem; } }
   legend { font-size: 1.35rem; font-weight: 700; color: var(--navy-800); margin-bottom: 1.2rem; padding: 0; }
   .label { font-weight: 600; font-size: .92rem; color: var(--navy-700); }
   .nav-btns { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1.8rem; }

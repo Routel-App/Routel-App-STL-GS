@@ -52,7 +52,9 @@ npm run check:placeholders   # يعرض كل [المتغيرات] اللي لس�
 
 ## النماذج والتكاملات
 
-- **النماذج** (عرض السعر، التواصل، التوظيف، النشرة): ضع رابط الاستقبال في `integrations.formEndpoint` (مثل Formspree أو API داخلي). بدون رابط تظهر رسالة النجاح ويُطبع الطلب في Console فقط.
+- **النماذج** (عرض السعر، التواصل، التوظيف، النشرة): تُرسل إلى دالة Vercel في `api/submit.js` (`integrations.formEndpoint = '/api/submit'`). الدالة ترسل الطلب مع المرفقات (حتى 4 ميجابايت) إلى `info@stl-gf.com`، ثم رسالة تأكيد تلقائية للعميل برقم الطلب. فيها خانة مخفية (honeypot) وفحص زمن التعبئة ضد الرسائل الآلية.
+  - **متغيرات البيئة المطلوبة** (Vercel ← Project ← Settings ← Environment Variables، ثم إعادة النشر): `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` (بيانات SMTP لصندوق info@stl-gf.com). اختيارية: `SMTP_PORT` (الافتراضي 465)، `MAIL_TO` (الافتراضي info@stl-gf.com)، `MAIL_FROM` (الافتراضي = `SMTP_USER`). بدونها ترجع الدالة خطأ 500 وتظهر للزائر رسالة تعذّر الإرسال.
+  - `npx astro preview` لا يشغّل `api/`؛ للتجربة المحلية استخدم `npx vercel dev`.
 - **التتبع:** ضع رابط API في `integrations.trackingApi`؛ يُستدعى بـ `?ref=XXXX` ويعيد `{ "stage": 0-7, "eta": "..." }`. بدون رابط تظهر رسالة توجّه العميل لمدير حسابه أو واتساب.
 - **Google Analytics:** `integrations.googleAnalyticsId` — لا يُحمّل إلا بعد موافقة الزائر على ملفات الارتباط (PDPL).
 - **النطاق:** غيّر `SITE_URL` في `astro.config.mjs` (يُستخدم في sitemap والروابط الكنسية).
