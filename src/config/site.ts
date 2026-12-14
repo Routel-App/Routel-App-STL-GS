@@ -99,7 +99,7 @@ export const site = {
     /** رابط API التتبع: يُستدعى بـ ?ref=XXXX ويعيد { stage: 0..7 } */
     trackingApi: '',
     quotePrefix: 'STL-',
-    googleAnalyticsId: '',
+    googleAnalyticsId: 'G-6DD0Y89SYR',
   },
 
   /**
